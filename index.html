@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>미니 플래시카드</title>
+<style>
+  :root {
+    --bg: #f4f5f7;
+    --surface: #ffffff;
+    --surface-back: #eef1ff;
+    --text: #1f2430;
+    --text-muted: #7a8194;
+    --accent: #5b6cff;
+    --accent-hover: #4757e6;
+    --danger: #ef476f;
+    --border: #e3e5ec;
+    --shadow: 0 4px 14px rgba(31, 36, 48, 0.08);
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Malgun Gothic", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 24px 20px 20px;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+
+  header h1 {
+    margin: 0 0 16px;
+    font-size: 20px;
+    text-align: center;
+    letter-spacing: -0.02em;
+  }
+
+  form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    max-width: 720px;
+    margin: 0 auto;
+  }
+
+  form input {
+    flex: 1 1 220px;
+    padding: 10px 12px;
+    font-size: 14px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--bg);
+    color: var(--text);
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  form input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(91, 108, 255, 0.15);
+    background: var(--surface);
+  }
+
+  form button {
+    flex: 0 0 auto;
+    padding: 10px 18px;
+    font-size: 14px;
+    font-weight: 600;
+    border: none;
+    border-radius: 8px;
+    background: var(--accent);
+    color: #fff;
+    cursor: pointer;
+    transition: background 0.15s ease, transform 0.1s ease;
+  }
+
+  form button:hover {
+    background: var(--accent-hover);
+  }
+
+  form button:active {
+    transform: scale(0.97);
+  }
+
+  main {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 28px 20px 60px;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 18px;
+  }
+
+  .empty-state {
+    text-align: center;
+    color: var(--text-muted);
+    padding: 60px 20px;
+    font-size: 14px;
+  }
+
+  .card-scene {
+    perspective: 1000px;
+    height: 160px;
+  }
+
+  .card {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    cursor: pointer;
+    transform-style: preserve-3d;
+    transition: rotate 0.6s cubic-bezier(0.4, 0.2, 0.2, 1);
+  }
+
+  .card.flipped {
+    rotate: y 180deg;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .card {
+      transition-duration: 0.01ms;
+    }
+  }
+
+  .card-face {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 16px;
+    border-radius: 14px;
+    backface-visibility: hidden;
+    box-shadow: var(--shadow);
+    word-break: break-word;
+    font-size: 15px;
+    line-height: 1.4;
+  }
+
+  .card-face.front {
+    background: var(--surface);
+    border: 1px solid var(--border);
+  }
+
+  .card-face.back {
+    background: var(--surface-back);
+    border: 1px solid #d7dcff;
+    rotate: y 180deg;
+    font-weight: 600;
+  }
+
+  .delete-btn {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 24px;
+    height: 24px;
+    border: none;
+    border-radius: 50%;
+    background: rgba(31, 36, 48, 0.06);
+    color: var(--text-muted);
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+
+  .delete-btn:hover {
+    background: var(--danger);
+    color: #fff;
+  }
+
+  .hint {
+    position: absolute;
+    bottom: 8px;
+    left: 0;
+    right: 0;
+    text-align: center;
+    font-size: 10px;
+    color: var(--text-muted);
+    opacity: 0.7;
+  }
+</style>
+</head>
+<body>
+  <header>
+    <h1>미니 플래시카드</h1>
+    <form id="card-form">
+      <input id="front-input" type="text" placeholder="앞면 (질문)" autocomplete="off" />
+      <input id="back-input" type="text" placeholder="뒷면 (정답)" autocomplete="off" />
+      <button type="submit">추가</button>
+    </form>
+  </header>
+
+  <main>
+    <div id="grid" class="grid"></div>
+    <p id="empty-state" class="empty-state">아직 카드가 없어요. 위에서 카드를 추가해보세요.</p>
+  </main>
+
+<script>
+  const STORAGE_KEY = 'flashcards';
+
+  const form = document.getElementById('card-form');
+  const frontInput = document.getElementById('front-input');
+  const backInput = document.getElementById('back-input');
+  const grid = document.getElementById('grid');
+  const emptyState = document.getElementById('empty-state');
+
+  function loadCards() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function saveCards(cards) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(cards));
+  }
+
+  let cards = loadCards();
+
+  function render() {
+    grid.innerHTML = '';
+    emptyState.style.display = cards.length === 0 ? 'block' : 'none';
+
+    for (const card of cards) {
+      const scene = document.createElement('div');
+      scene.className = 'card-scene';
+
+      const cardEl = document.createElement('div');
+      cardEl.className = 'card';
+      cardEl.addEventListener('click', () => {
+        cardEl.classList.toggle('flipped');
+      });
+
+      const front = document.createElement('div');
+      front.className = 'card-face front';
+      front.textContent = card.front;
+
+      const back = document.createElement('div');
+      back.className = 'card-face back';
+      back.textContent = card.back;
+
+      const handleDelete = (e) => {
+        e.stopPropagation();
+        cards = cards.filter((c) => c.id !== card.id);
+        saveCards(cards);
+        render();
+      };
+
+      const frontDeleteBtn = document.createElement('button');
+      frontDeleteBtn.className = 'delete-btn';
+      frontDeleteBtn.type = 'button';
+      frontDeleteBtn.textContent = '×';
+      frontDeleteBtn.setAttribute('aria-label', '카드 삭제');
+      frontDeleteBtn.addEventListener('click', handleDelete);
+      front.appendChild(frontDeleteBtn);
+
+      const backDeleteBtn = frontDeleteBtn.cloneNode(true);
+      backDeleteBtn.addEventListener('click', handleDelete);
+      back.appendChild(backDeleteBtn);
+
+      cardEl.appendChild(front);
+      cardEl.appendChild(back);
+      scene.appendChild(cardEl);
+      grid.appendChild(scene);
+    }
+  }
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const front = frontInput.value.trim();
+    const back = backInput.value.trim();
+    if (!front || !back) return;
+
+    cards.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2), front, back });
+    saveCards(cards);
+    render();
+
+    frontInput.value = '';
+    backInput.value = '';
+    frontInput.focus();
+  });
+
+  render();
+</script>
+</body>
+</html>
